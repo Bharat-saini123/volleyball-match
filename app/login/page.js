@@ -4,18 +4,19 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import { ensureProfileExists } from "@/lib/ensureProfile";
+import { toast } from "react-toastify";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [msg, setMsg] = useState("");
+  
   const router = useRouter();
 
   async function handleLogin(e) {
     e.preventDefault();
-    setMsg("");
+    
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return setMsg(error.message);
+    if (error) return toast.error(error.message);
 
     // If profile wasn't created at signup time due to email confirmation,
     // we now have a session, so it's safe to create it here.
@@ -46,7 +47,6 @@ export default function LoginPage() {
         />
         <button type="submit" style={btn}>Login</button>
       </form>
-      {msg && <p style={{ color: "#f87171" }}>{msg}</p>}
       <p style={{ marginTop: 14, fontSize: 14 }}>
         Don't have an account? <a href="/signup" style={{ color: "#38bdf8" }}>Sign up</a>
       </p>

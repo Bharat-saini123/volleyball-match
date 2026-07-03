@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { toast } from "react-toastify";
 
 export default function AdminMatchesPage() {
   const [isAdmin, setIsAdmin] = useState(false);
@@ -9,7 +10,7 @@ export default function AdminMatchesPage() {
   const [teams, setTeams] = useState([]);
   const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
-  const [msg, setMsg] = useState("");
+  
 
   const [form, setForm] = useState({
     match_date: new Date().toISOString().slice(0, 10),
@@ -73,16 +74,16 @@ export default function AdminMatchesPage() {
     const name = prompt("New team name:");
     if (!name) return;
     const { error } = await supabase.from("teams").insert({ name });
-    if (error) return setMsg(error.message);
+    if (error) return toast.error(error.message);
     init();
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setMsg("");
+    
 
-    if (!form.team_a_id || !form.team_b_id) return setMsg("Please select both teams.");
-    if (form.team_a_id === form.team_b_id) return setMsg("Team A and Team B must be different.");
+    if (!form.team_a_id || !form.team_b_id) return toast.error("Please select both teams.");
+    if (form.team_a_id === form.team_b_id) return toast.error("Team A and Team B must be different.");
 
     const { error } = await supabase.rpc("record_match", {
       p_match_date: form.match_date,
@@ -99,8 +100,8 @@ export default function AdminMatchesPage() {
       p_team_b_players: teamBPlayers,
     });
 
-    if (error) return setMsg(error.message);
-    setMsg("Match recorded and player stats updated ✅");
+    if (error) return toast.error(error.message);
+    toast.success("Match recorded and player stats updated ✅");
     setTeamAPlayers([]);
     setTeamBPlayers([]);
     init();
@@ -109,9 +110,9 @@ export default function AdminMatchesPage() {
   async function handleDeleteMatch(id) {
     if (!confirm("Delete this match? Player stats will be reversed.")) return;
     const { error } = await supabase.rpc("delete_match", { p_match_id: id });
-    if (error) return setMsg(error.message);
+    if (error) return toast.error(error.message);
     setMatches((prev) => prev.filter((m) => m.id !== id));
-    setMsg("Match deleted, stats reversed.");
+    toast.success("Match deleted, stats reversed.");
   }
 
   function teamName(id) {
@@ -127,7 +128,6 @@ export default function AdminMatchesPage() {
         <h2 style={{ margin: 0 }}>Add Match Result</h2>
         <button onClick={handleAddTeam} style={smallBtn}>+ New Team</button>
       </div>
-      {msg && <p style={{ color: "#38bdf8" }}>{msg}</p>}
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 40 }}>
         <div style={row}>

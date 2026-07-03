@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import StatusBadge from "@/components/StatusBadge";
 import { ensureProfileExists } from "@/lib/ensureProfile";
+import { toast } from "react-toastify";
 
 const STATUS_OPTIONS = ["Active", "Injured", "On Leave", "Inactive", "Star Player"];
 
@@ -12,7 +13,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [teams, setTeams] = useState([]);
   const [uploading, setUploading] = useState(false);
-  const [msg, setMsg] = useState("");
+  
 
   useEffect(() => {
     load();
@@ -56,7 +57,7 @@ export default function ProfilePage() {
       .upload(filePath, file, { upsert: true });
 
     if (uploadError) {
-      setMsg(uploadError.message);
+      toast.error(uploadError.message);
       setUploading(false);
       return;
     }
@@ -68,7 +69,7 @@ export default function ProfilePage() {
 
   async function handleSave(e) {
     e.preventDefault();
-    setMsg("");
+    
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -84,7 +85,7 @@ export default function ProfilePage() {
       })
       .eq("auth_user_id", user.id);
 
-    setMsg(error ? error.message : "Profile updated successfully ✅");
+    error ? toast.error(error.message) : toast.success("Profile updated successfully ✅");
   }
 
   if (!user) {
@@ -155,7 +156,6 @@ export default function ProfilePage() {
           onChange={(e) => update("bio", e.target.value)} />
         <button type="submit" style={btn}>Save Changes</button>
       </form>
-      {msg && <p style={{ color: "#38bdf8" }}>{msg}</p>}
     </div>
   );
 }

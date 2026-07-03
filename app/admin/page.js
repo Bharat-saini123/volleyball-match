@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import StatusBadge from "@/components/StatusBadge";
+import { toast } from "react-toastify";
 
 const STATUS_OPTIONS = ["Active", "Injured", "On Leave", "Inactive", "Star Player"];
 const POSITIONS = ["Setter", "Spiker", "Libero", "Blocker", "Server"];
@@ -15,7 +16,12 @@ export default function AdminPage() {
   const [players, setPlayers] = useState([]);
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState("");
+
+  const [showTeamPanel, setShowTeamPanel] = useState(false);
+  const [teamName, setTeamName] = useState("");
+  const [selectedPlayerIds, setSelectedPlayerIds] = useState([]);
+  const [captainId, setCaptainId] = useState("");
+  const [creatingTeam, setCreatingTeam] = useState(false);
 
   useEffect(() => {
     init();
@@ -60,15 +66,16 @@ export default function AdminPage() {
         team_id: p.team_id || null,
       })
       .eq("id", p.id);
-    setMsg(error ? error.message : `${p.full_name} updated successfully ✅`);
+    if (error) return toast.error(error.message);
+    toast.success(`${p.full_name} updated successfully`);
   }
 
   async function handleDelete(id, name) {
     if (!confirm(`Delete ${name}?`)) return;
     const { error } = await supabase.from("profiles").delete().eq("id", id);
-    if (error) return setMsg(error.message);
+    if (error) return toast.error(error.message);
     setPlayers((prev) => prev.filter((p) => p.id !== id));
-    setMsg(`${name} deleted`);
+    toast.success(`${name} deleted`);
   }
 
   async function handleRandomInsert() {
@@ -85,9 +92,66 @@ export default function AdminPage() {
       status,
       avatar_url: `https://i.pravatar.cc/300?img=${imgId}`,
     });
-    if (error) return setMsg(error.message);
+    if (error) return toast.error(error.message);
     await loadPlayers();
-    setMsg("Random player inserted 🎲");
+    toast.success("Random player inserted 🎲");
+  }
+
+  function togglePlayerForNewTeam(id) {
+    setSelectedPlayerIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      // If captain was removed from selection, clear captain
+      if (!next.includes(captainId)) setCaptainId("");
+      return next;
+    });
+  }
+
+  async function handleCreateTeam(e) {
+    e.preventDefault();
+    if (!teamName.trim()) return toast.error("Please enter a team name");
+    if (selectedPlayerIds.length === 0) return toast.error("Please select at least one player");
+    if (!captainId) return toast.error("Please select a captain from the chosen players");
+
+    setCreatingTeam(true);
+
+    const { data: newTeam, error: teamError } = await supabase
+      .from("teams")
+      .insert({ name: teamName.trim() })
+      .select()
+      .single();
+
+    if (teamError) {
+      setCreatingTeam(false);
+      return toast.error(teamError.message);
+    }
+
+    const { error: assignError } = await supabase
+      .from("profiles")
+      .update({ team_id: newTeam.id })
+      .in("id", selectedPlayerIds);
+
+    if (assignError) {
+      setCreatingTeam(false);
+      return toast.error(assignError.message);
+    }
+
+    const { error: captainError } = await supabase
+      .from("teams")
+      .update({ captain_id: captainId })
+      .eq("id", newTeam.id);
+
+    if (captainError) {
+      setCreatingTeam(false);
+      return toast.error(captainError.message);
+    }
+
+    toast.success(`Team "${newTeam.name}" created with ${selectedPlayerIds.length} players 🏐`);
+    setTeamName("");
+    setSelectedPlayerIds([]);
+    setCaptainId("");
+    setShowTeamPanel(false);
+    setCreatingTeam(false);
+    init();
   }
 
   if (!user) {
@@ -103,6 +167,8 @@ export default function AdminPage() {
     );
   }
 
+  const captainChoices = players.filter((p) => selectedPlayerIds.includes(p.id));
+
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
@@ -111,10 +177,81 @@ export default function AdminPage() {
           <a href="/admin/matches" style={{ ...btn, background: "#3b82f6", textDecoration: "none" }}>
             🏐 Manage Matches
           </a>
+          <button onClick={() => setShowTeamPanel((s) => !s)} style={{ ...btn, background: "#8b5cf6" }}>
+            + New Team
+          </button>
           <button onClick={handleRandomInsert} style={btn}>🎲 Insert Random Player</button>
         </div>
       </div>
-      {msg && <p style={{ color: "#38bdf8" }}>{msg}</p>}
+
+      {showTeamPanel && (
+        <form onSubmit={handleCreateTeam} style={teamPanel}>
+          <h3 style={{ marginTop: 0 }}>Create New Team</h3>
+          <input
+            style={input}
+            placeholder="Team name"
+            value={teamName}
+            onChange={(e) => setTeamName(e.target.value)}
+          />
+
+          <p style={{ fontSize: 13, color: "#94a3b8", margin: "14px 0 6px" }}>
+            Select players for this team:
+          </p>
+          <div style={playerGrid}>
+            {players.map((p) => (
+              <label key={p.id} style={playerCheckLabel}>
+                <input
+                  type="checkbox"
+                  checked={selectedPlayerIds.includes(p.id)}
+                  onChange={() => togglePlayerForNewTeam(p.id)}
+                />
+                <img src={p.avatar_url || "https://i.pravatar.cc/60"} alt=""
+                  style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }} />
+                {p.full_name}
+              </label>
+            ))}
+          </div>
+
+          {selectedPlayerIds.length > 0 && (
+            <>
+              <p style={{ fontSize: 13, color: "#94a3b8", margin: "14px 0 6px" }}>
+                Select captain (from chosen players):
+              </p>
+              <select style={input} value={captainId} onChange={(e) => setCaptainId(e.target.value)}>
+                <option value="">Select captain</option>
+                {captainChoices.map((p) => (
+                  <option key={p.id} value={p.id}>{p.full_name}</option>
+                ))}
+              </select>
+            </>
+          )}
+
+          <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+            <button type="submit" disabled={creatingTeam} style={btn}>
+              {creatingTeam ? "Creating..." : "Create Team"}
+            </button>
+            <button type="button" style={{ ...btn, background: "#334155" }} onClick={() => setShowTeamPanel(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      {teams.length > 0 && (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 20 }}>
+          {teams.map((t) => (
+            <span key={t.id} style={teamChip}>
+              {t.name}
+              {t.captain_id && (
+                <span style={{ color: "#94a3b8" }}>
+                  {" "}· 👑 {players.find((p) => p.id === t.captain_id)?.full_name || "—"}
+                </span>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+
       {loading ? (
         <p>Loading...</p>
       ) : (
@@ -200,6 +337,14 @@ const cellInput = {
   color: "#fff",
   width: "100%",
 };
+const input = {
+  padding: "10px 12px",
+  borderRadius: 8,
+  border: "1px solid #334155",
+  background: "#0f172a",
+  color: "#fff",
+  width: "100%",
+};
 const btn = {
   padding: "10px 16px",
   borderRadius: 8,
@@ -218,4 +363,36 @@ const smallBtn = {
   fontWeight: 700,
   cursor: "pointer",
   fontSize: 12,
+};
+const teamPanel = {
+  background: "#1e293b",
+  border: "1px solid #334155",
+  borderRadius: 14,
+  padding: 20,
+  marginBottom: 24,
+};
+const playerGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+  gap: 8,
+  maxHeight: 220,
+  overflowY: "auto",
+  padding: 8,
+  background: "#0f172a",
+  borderRadius: 8,
+  border: "1px solid #334155",
+};
+const playerCheckLabel = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  fontSize: 13,
+  cursor: "pointer",
+};
+const teamChip = {
+  padding: "6px 12px",
+  borderRadius: 999,
+  background: "#1e293b",
+  border: "1px solid #334155",
+  fontSize: 13,
 };

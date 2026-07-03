@@ -3,6 +3,8 @@ export const metadata = {
   description: "Team ke saare players aur unka status",
 };
 
+import ToastProvider from "@/components/ToastProvider";
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
@@ -60,6 +62,7 @@ export default function RootLayout({ children }) {
         <main style={{ padding: "28px 20px", maxWidth: 1100, margin: "0 auto" }}>
           {children}
         </main>
+        <ToastProvider />
       </body>
     </html>
   );

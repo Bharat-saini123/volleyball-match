@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
 export default function SignupPage() {
   const [form, setForm] = useState({
@@ -12,7 +13,7 @@ export default function SignupPage() {
     position: "Spiker",
     jersey_number: "",
   });
-  const [msg, setMsg] = useState("");
+  
   const router = useRouter();
 
   function update(k, v) {
@@ -21,13 +22,13 @@ export default function SignupPage() {
 
   async function handleSignup(e) {
     e.preventDefault();
-    setMsg("");
+    
 
     const { data, error } = await supabase.auth.signUp({
       email: form.email,
       password: form.password,
     });
-    if (error) return setMsg(error.message);
+    if (error) return toast.error(error.message);
 
     const profileData = {
       full_name: form.full_name,
@@ -43,14 +44,14 @@ export default function SignupPage() {
         status: "Active",
         ...profileData,
       });
-      if (profileError) return setMsg(profileError.message);
-      setMsg("Signup successful! Profile created ✅");
+      if (profileError) return toast.error(profileError.message);
+      toast.success("Signup successful! Profile created ✅");
       setTimeout(() => router.push("/profile"), 1200);
     } else {
       // Email confirmation is ON - no session yet, so profile insert would be
       // blocked by RLS. Save the data locally; profile will be created on first login.
       localStorage.setItem("pendingProfile", JSON.stringify(profileData));
-      setMsg("Signup successful! Please confirm your email (check inbox), then log in.");
+      toast.info("Signup successful! Please confirm your email (check inbox), then log in.");
       setTimeout(() => router.push("/login"), 2000);
     }
   }
@@ -76,7 +77,6 @@ export default function SignupPage() {
           value={form.jersey_number} onChange={(e) => update("jersey_number", e.target.value)} />
         <button type="submit" style={btn}>Signup</button>
       </form>
-      {msg && <p style={{ color: "#38bdf8" }}>{msg}</p>}
     </div>
   );
 }

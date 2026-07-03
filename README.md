@@ -12,6 +12,7 @@ Full player registration, public roster with status badges, team & match trackin
 In Supabase Dashboard → **SQL Editor**, run these files **in order**:
 1. `supabase/schema.sql` — core `profiles` table, RLS policies, `avatars` storage bucket
 2. `supabase/schema_v2.sql` — `teams`, `matches`, `match_players` tables + auto stat-update functions (`record_match`, `delete_match`)
+3. `supabase/schema_v3.sql` — adds `captain_id` to `teams` (team captain support)
 
 ### 3. (Optional) Seed some test data
 1. `supabase/seed.sql` — 5 dummy players with photos
@@ -45,6 +46,15 @@ update public.profiles set is_admin = true where email = 'YOUR_EMAIL_HERE';
 - `/matches` — public match results: scores, winner, captains, and player list per team
 - `/admin` — admin panel: edit/delete any player, assign teams, insert random test data
 - `/admin/matches` — record a new match result (auto-updates matches_played / matches_won / blocks_count for every player involved)
+
+## Creating a team (Admin)
+From `/admin`, click **+ New Team**:
+1. Enter a team name
+2. Check the players who belong to this team
+3. Pick the captain from the checked players
+4. Click **Create Team** — the team is created, selected players get assigned to it, and the captain is set
+
+All create/update/delete actions across the app show toast notifications (via `react-toastify`).
 
 ## How match stats work
 When an admin records a **completed** match:
